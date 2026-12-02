@@ -192,7 +192,12 @@ def prepare_execution_payload(
     execution_engine: ExecutionEngine,
 ) -> PayloadId | None:
     parent_bid = state.latest_execution_payload_bid
-    if should_build_on_full(store, head, state.slot):
+    build_on_full = should_build_on_full(store, head, state.slot)
+    # [New in Heze:EIP7805]
+    # Only override the previous slot's payload decision; older nodes follow fork choice
+    if store.blocks[head.root].slot + 1 == state.slot:
+        build_on_full = build_on_full and is_payload_inclusion_list_satisfied(store, head.root)
+    if build_on_full:
         envelope = store.payloads[head.root]
         # Make a copy of the state to avoid mutability issues
         state = state.copy()
