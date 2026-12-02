@@ -180,6 +180,11 @@ inclusion list constraints with respect to their inclusion list view at the time
 of payload construction, which comprises all valid and non-equivocating
 inclusion lists they have observed.
 
+Outside optimistic sync, an incomplete payload validation leaves the previous
+slot's payload unavailable, so local construction uses the empty branch.
+[Optimistic-sync validator restrictions](../bellatrix/optimistic-sync.md#validator-assignments)
+still apply.
+
 ```python
 def prepare_execution_payload(
     store: Store,

@@ -171,14 +171,17 @@ def test_omission_claims_share_network_size_limit(spec):
 def run_local_build(spec, state, verdict, skipped_slot=False):
     store, _, signed_envelope = setup_claimed_envelope(spec, state)
     root = signed_envelope.message.beacon_block_root
-    store.payloads[root] = signed_envelope.message
-    store.payload_inclusion_list_satisfaction[root] = verdict
+    if verdict is not None:
+        store.payloads[root] = signed_envelope.message
+        store.payload_inclusion_list_satisfaction[root] = verdict
     store.payload_timeliness_vote[root] = [True] * spec.PTC_SIZE
     store.payload_data_availability_vote[root] = [True] * spec.PTC_SIZE
     spec.process_slots(state, state.slot + (2 if skipped_slot else 1))
     store.time_ms = spec.compute_time_at_slot_ms(store.genesis_time_ms, state.slot)
     head = spec.ForkChoiceNode(root=root, payload_status=spec.PAYLOAD_STATUS_FULL)
-    assert spec.should_build_on_full(store, head, state.slot)
+    assert spec.should_build_on_full(store, head, state.slot) is (verdict is not None)
+    if verdict is None:
+        assert not spec.should_extend_payload(store, root)
 
     class RecordingEngine(spec.NoopExecutionEngine):
         head_block_hash = None
@@ -202,7 +205,7 @@ def run_local_build(spec, state, verdict, skipped_slot=False):
     )
     bid = state.latest_execution_payload_bid
     assert bid.block_hash != bid.parent_block_hash
-    extends_full = verdict or skipped_slot
+    extends_full = verdict is True or skipped_slot
     assert engine.head_block_hash == (bid.block_hash if extends_full else bid.parent_block_hash)
 
 
@@ -210,6 +213,12 @@ def run_local_build(spec, state, verdict, skipped_slot=False):
 @spec_state_test
 def test_local_build_avoids_unsatisfied_parent(spec, state):
     run_local_build(spec, state, verdict=False)
+
+
+@with_heze_and_later
+@spec_state_test
+def test_local_build_avoids_unvalidated_parent(spec, state):
+    run_local_build(spec, state, verdict=None)
 
 
 @with_heze_and_later
